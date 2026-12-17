@@ -1,7 +1,13 @@
 name: Build SnapFill IPA
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      major_bump:
+        description: "Bump MAJEUR (ex. 1.9.x → 2.0.0) au lieu du patch"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -14,16 +20,22 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Auto-bump MARKETING_VERSION (à chaque correction)
+        env:
+          MAJOR_BUMP: ${{ github.event.inputs.major_bump == true || github.event.inputs.major_bump == 'true' }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import re
           p = "project.yml"
           s = open(p).read()
+          import os
           m = re.search(r'(MARKETING_VERSION:\s*")(\d+\.\d+\.\d+)(")', s)
           assert m, "MARKETING_VERSION introuvable dans project.yml"
           parts = m.group(2).split(".")
-          parts[2] = str(int(parts[2]) + 1)
+          if os.environ.get("MAJOR_BUMP") == "true":
+              parts = [str(int(parts[0]) + 1), "0", "0"]
+          else:
+              parts[2] = str(int(parts[2]) + 1)
           newver = ".".join(parts)
           s = s[:m.start()] + m.group(1) + newver + m.group(3) + s[m.end():]
           open(p, "w").write(s)
