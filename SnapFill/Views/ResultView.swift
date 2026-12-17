@@ -1,50 +1,43 @@
 import SwiftUI
 
-/// Écran de résultat après soumission réussie : numéro de ticket,
-/// rappel du délai réel de l'assistance Snapchat (2 heures).
+/// Confirmation « comme avec le site » : le formulaire officiel a créé le ticket.
 struct ResultView: View {
     let result: TicketResult
     let onClose: () -> Void
 
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            Image(systemName: "flame.fill")
-                .font(.system(size: 64))
-                .foregroundColor(AppTheme.accent)
-            Text("Demande envoyée")
-                .font(.title.bold())
-            if result.id != 0 {
-                Text("Ticket n° \(result.id)")
-                    .font(.headline)
-                    .foregroundColor(.secondary)
+        ZStack {
+            ScreenBackground()
+            VStack(spacing: 18) {
+                Spacer()
+                FlameGauge(fuel: 1)
+                Text("Demande envoyée")
+                    .font(.system(.title, design: .rounded).weight(.bold))
+                    .foregroundColor(Design.text)
+                if result.id != 0 {
+                    Text("Ticket n° \(result.id)")
+                        .font(.system(.headline, design: .rounded).weight(.semibold))
+                        .foregroundColor(Design.flame)
+                }
+                VStack(spacing: 8) {
+                    Text("Le formulaire officiel de l'assistance Snapchat a envoyé la demande avec toutes tes informations pré-remplies et son propre jeton de sécurité — exactement comme une soumission sur le site.")
+                        .multilineTextAlignment(.center)
+                        .foregroundColor(Design.text)
+                    Text("Réponse sur ton e-mail de contact sous environ 2 heures. N'envoie pas d'autre demande avant d'avoir attendu.")
+                        .font(.system(.footnote))
+                        .foregroundColor(Design.muted)
+                }
+                .padding(.horizontal, 26)
+                Spacer()
+                Button {
+                    onClose()
+                } label: {
+                    Text("Terminé")
+                }
+                .buttonStyle(FlameButtonStyle())
+                .padding(.horizontal, 24)
+                .padding(.bottom, 24)
             }
-            VStack(spacing: 8) {
-                Text("Snapchat a reçu la demande de restauration complète (toutes les informations pré-remplies + jeton de sécurité valide).")
-                    .multilineTextAlignment(.center)
-                Text("Réponse sur ton e-mail de contact sous environ 2 heures.")
-                    .font(.footnote)
-                    .foregroundColor(.secondary)
-                Text("N'envoie pas d'autre demande avant d'avoir attendu au moins 2 heures.")
-                    .font(.footnote)
-                    .foregroundColor(.orange)
-            }
-            .padding(.horizontal, 24)
-            Spacer()
-            Button {
-                onClose()
-            } label: {
-                Text("Terminé")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(AppTheme.accent)
-                    .foregroundColor(.black)
-                    .cornerRadius(14)
-            }
-            .padding(.horizontal, 24)
-            .padding(.bottom, 24)
         }
-        .background(Color(UIColor.systemBackground).ignoresSafeArea())
     }
 }

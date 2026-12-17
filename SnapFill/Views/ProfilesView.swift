@@ -1,70 +1,99 @@
 import SwiftUI
 
-/// Liste des profils : créer, éditer, supprimer, choisir le profil actif.
+/// Choix du profil actif — style maison.
 struct ProfilesView: View {
     @EnvironmentObject private var store: ProfileStore
-    @State private var editingProfile: Profile?
+    @State private var creating = false
 
     var body: some View {
-        Form {
-            Section(footer: Text("Le profil actif pré-remplit automatiquement tous les champs du formulaire.")) {
-                ForEach(store.profiles) { profile in
-                    Button {
-                        store.setActive(profile.id)
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(profile.name.isEmpty ? "Profil" : profile.name)
-                                    .foregroundColor(.primary)
-                                Text(profile.username.isEmpty ? profile.contactEmail : profile.username)
-                                    .font(.caption)
-                                    .foregroundColor(.secondary)
-                            }
-                            Spacer()
-                            if store.activeProfileID == profile.id {
-                                Image(systemName: "checkmark.circle.fill")
-                                    .foregroundColor(AppTheme.accent)
-                            }
-                        }
+        ZStack {
+            ScreenBackground()
+            ScrollView {
+                VStack(spacing: 12) {
+                    ForEach(store.profiles) { profile in
+                        profileRow(profile)
                     }
-                    .background(
-                        NavigationLink("", destination: ProfileEditorView(profile: profile))
-                            .opacity(0)
-                    )
+                    addButton
                 }
-                .onDelete(perform: delete)
+                .padding(16)
             }
         }
         .navigationTitle("Profils")
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button {
-                    editingProfile = Profile(name: "Profil \(store.profiles.count + 1)")
-                } label: {
-                    Image(systemName: "plus")
+        .background(darkNav)
+    }
+
+    private var darkNav: some View {
+        ScreenBackground().ignoresSafeArea(.all, edges: .top)
+    }
+
+    private func profileRow(_ profile: Profile) -> some View {
+        let isActive = store.activeProfileID == profile.id
+        return HStack(spacing: 10) {
+            NavigationLink(destination: ProfileEditorView(profile: profile)) {
+                HStack(spacing: 12) {
+                    Image(systemName: isActive ? "flame.fill" : "person.crop.circle")
+                        .font(.title3)
+                        .foregroundColor(isActive ? Design.flame : Design.muted)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(profile.name.isEmpty ? "Profil" : profile.name)
+                            .font(.system(.body, design: .rounded).weight(.bold))
+                            .foregroundColor(Design.text)
+                        Text(profile.username.isEmpty ? (profile.contactEmail.isEmpty ? "—" : profile.contactEmail) : profile.username)
+                            .font(.system(.caption))
+                            .foregroundColor(Design.muted)
+                    }
+                    Spacer()
+                    if isActive {
+                        Text("ACTIF")
+                            .font(.system(.caption2, design: .rounded).weight(.bold))
+                            .foregroundColor(.black)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Design.flame))
+                    }
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundColor(Design.muted)
                 }
             }
-        }
-        .background(navigationToEditor)
-    }
+            .buttonStyle(.plain)
 
-    private var navigationToEditor: some View {
-        Group {
-            if let editing = editingProfile {
-                NavigationLink(
-                    destination: ProfileEditorView(profile: editing),
-                    isActive: Binding(get: { editingProfile != nil }, set: { if !$0 { editingProfile = nil } })
-                ) { EmptyView() }
-                .hidden()
-            } else {
-                EmptyView()
+            Button {
+                store.delete(id: profile.id)
+            } label: {
+                Image(systemName: "trash")
+                    .font(.subheadline)
+                    .foregroundColor(Design.danger)
             }
+            .buttonStyle(.plain)
         }
+        .card(isActive)
     }
 
-    private func delete(at offsets: IndexSet) {
-        for index in offsets {
-            store.delete(id: store.profiles[index].id)
+    private var addButton: some View {
+        Button {
+            creating = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "plus")
+                Text("Nouveau profil")
+            }
+            .font(.system(.subheadline, design: .rounded).weight(.bold))
+            .foregroundColor(Design.flame)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Design.flame.opacity(0.5), lineWidth: 1.5)
+            )
         }
+        .buttonStyle(.plain)
+        .background(
+            NavigationLink(
+                destination: ProfileEditorView(profile: Profile(name: "Profil \(store.profiles.count + 1)")),
+                isActive: $creating
+            ) { EmptyView() }
+            .hidden()
+        )
     }
 }

@@ -1,46 +1,75 @@
 import SwiftUI
 
-/// Gestion des pseudos d'amis enregistrés (pré-remplissage du champ ami).
+/// Pseudos d'amis enregistrés — style maison.
 struct FriendsView: View {
     @EnvironmentObject private var friends: FriendsStore
     @State private var newFriend = ""
 
     var body: some View {
-        Form {
-            Section(header: Text("AJOUTER UN PSEUDO")) {
-                HStack {
-                    TextField("Nom d'utilisateur de l'ami·e", text: $newFriend)
-                        .textInputAutocapitalization(.never)
-                        .disableAutocorrection(true)
-                    Button {
-                        friends.save(newFriend)
-                        newFriend = ""
-                    } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.title3)
-                            .foregroundColor(AppTheme.accent)
+        ZStack {
+            ScreenBackground()
+            ScrollView {
+                VStack(spacing: 14) {
+                    VStack(spacing: 10) {
+                        SectionLabel(text: "Ajouter un pseudo")
+                        HStack(spacing: 10) {
+                            StyledTextField(placeholder: "Nom d'utilisateur de l'ami·e", value: $newFriend, disableAutocorrect: true)
+                            Button {
+                                friends.save(newFriend)
+                                newFriend = ""
+                            } label: {
+                                Image(systemName: "plus.circle.fill")
+                                    .font(.title2)
+                                    .foregroundColor(newFriend.trimmingCharacters(in: .whitespaces).isEmpty ? Design.muted : Design.flame)
+                            }
+                            .disabled(newFriend.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
                     }
-                    .disabled(newFriend.trimmingCharacters(in: .whitespaces).isEmpty)
-                }
-            }
-            Section(header: Text("ENREGISTRÉS"), footer: Text("Ces pseudos pré-remplissent le champ « Nom d'utilisateur de l'ami » au moment de la restauration.")) {
-                if friends.usernames.isEmpty {
-                    Text("Aucun pseudo enregistré pour l'instant.")
-                        .foregroundColor(.secondary)
-                } else {
-                    ForEach(friends.usernames, id: \.self) { username in
-                        Text(username)
+                    .card()
+
+                    VStack(spacing: 10) {
+                        SectionLabel(text: "Enregistrés — pré-remplissent le champ ami")
+                        if friends.usernames.isEmpty {
+                            Text("Aucun pseudo enregistré pour l'instant.")
+                                .font(.system(.subheadline))
+                                .foregroundColor(Design.muted)
+                                .frame(maxWidth: .infinity, alignment: .center)
+                                .padding(.vertical, 8)
+                        } else {
+                            ForEach(friends.usernames, id: \.self) { username in
+                                HStack {
+                                    Image(systemName: "text.person")
+                                        .foregroundColor(Design.muted)
+                                        .font(.subheadline)
+                                    Text(username)
+                                        .font(.system(.body, design: .rounded).weight(.semibold))
+                                        .foregroundColor(Design.text)
+                                    Spacer()
+                                    Button {
+                                        friends.remove(username)
+                                    } label: {
+                                        Image(systemName: "trash")
+                                            .font(.subheadline)
+                                            .foregroundColor(Design.danger)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(.vertical, 4)
+                            }
+                        }
                     }
-                    .onDelete(perform: delete)
+                    .card()
+
+                    if !friends.usernames.isEmpty {
+                        Text("Maintiens un pseudo pour le supprimer (mode édition) ou glisse vers la gauche.")
+                            .font(.system(.caption2))
+                            .foregroundColor(Design.muted)
+                            .multilineTextAlignment(.center)
+                    }
                 }
+                .padding(16)
             }
         }
         .navigationTitle("Amis enregistrés")
-    }
-
-    private func delete(at offsets: IndexSet) {
-        for index in offsets {
-            friends.remove(friends.usernames[index])
-        }
     }
 }

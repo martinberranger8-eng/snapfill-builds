@@ -16,7 +16,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.anonymousdev-1.snapfill
         # Le workflow auto-bump incrémente le patch AVANT chaque build.
         # 1.9.9 + bump = première release du recodage : 2.0.0
-        MARKETING_VERSION: "2.0.0"
+        MARKETING_VERSION: "2.0.9"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "SnapFill"

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Éditeur d'un profil : TOUTES les valeurs pré-remplies du formulaire.
+/// Éditeur de profil — champs sombres maison.
 struct ProfileEditorView: View {
     @EnvironmentObject private var store: ProfileStore
     @Environment(\.presentationMode) private var presentationMode
@@ -26,38 +26,48 @@ struct ProfileEditorView: View {
     }
 
     var body: some View {
-        Form {
-            Section(header: Text("IDENTITÉ DU PROFIL")) {
-                TextField("Nom du profil (ex. « Mon compte »)", text: $name)
-            }
-            Section(header: Text("PRÉ-REMPPLI DANS LE FORMULAIRE")) {
-                TextField("Ton e-mail de contact (réponse de Snapchat)", text: $contactEmail)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .disableAutocorrection(true)
-                TextField("Ton pseudo Snapchat", text: $username)
-                    .textInputAutocapitalization(.never)
-                    .disableAutocorrection(true)
-                TextField("E-mail associé au compte (optionnel)", text: $accountEmail)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .disableAutocorrection(true)
-                TextField("Numéro mobile (avec indicatif, ex. +33612345678)", text: $mobile)
-                    .keyboardType(.phonePad)
-            }
-            Section(header: Text("DESCRIPTION DU TICKET"), footer: Text("Laisser vide : SnapFill rédige automatiquement un message clair en français.")) {
-                TextField("Message (pré-rempli)", text: $description)
-                    .textInputAutocapitalization(.sentences)
+        ZStack {
+            ScreenBackground()
+            ScrollView {
+                VStack(spacing: 14) {
+                    VStack(spacing: 10) {
+                        SectionLabel(text: "Identité du profil")
+                        StyledTextField(placeholder: "Nom du profil (ex. « Mon compte »)", value: $name)
+                    }
+                    .card()
+
+                    VStack(spacing: 10) {
+                        SectionLabel(text: "Pré-rempli dans le formulaire")
+                        StyledTextField(placeholder: "E-mail de contact (réponse de Snapchat)", value: $contactEmail, keyboard: .emailAddress, disableAutocorrect: true)
+                        StyledTextField(placeholder: "Pseudo Snapchat", value: $username, disableAutocorrect: true)
+                        StyledTextField(placeholder: "E-mail associé au compte (optionnel)", value: $accountEmail, keyboard: .emailAddress, disableAutocorrect: true)
+                        StyledTextField(placeholder: "Numéro mobile (ex. +33612345678)", value: $mobile, keyboard: .phonePad)
+                    }
+                    .card()
+
+                    VStack(spacing: 10) {
+                        SectionLabel(text: "Description du ticket")
+                        StyledTextField(placeholder: "Message (vide = rédigé par SnapFill)", value: $description)
+                        Text("Laisser vide : SnapFill rédige automatiquement un message clair en français.")
+                            .font(.system(.caption2))
+                            .foregroundColor(Design.muted)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .card()
+                }
+                .padding(16)
             }
         }
         .navigationTitle(existing == nil ? "Nouveau profil" : "Modifier le profil")
         .toolbar {
             ToolbarItem(placement: .navigationBarLeading) {
                 Button("Annuler") { presentationMode.wrappedValue.dismiss() }
+                    .foregroundColor(Design.muted)
             }
             ToolbarItem(placement: .navigationBarTrailing) {
                 Button("Enregistrer") { save() }
-                    .font(.body.bold())
+                    .foregroundColor(Design.flame)
+                    .font(.system(.body, design: .rounded).weight(.bold))
             }
         }
         .alert("Impossible d'enregistrer", isPresented: Binding(
