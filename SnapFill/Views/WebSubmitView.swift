@@ -196,7 +196,7 @@ struct WebViewPrefill: UIViewRepresentable {
             if let range = url.path.range(of: "/requests/", options: .backwards),
                let id = Int(url.path[range.upperBound...].prefix(12)) {
                 DispatchQueue.main.async {
-                    self.onDone(TicketResult(id: id, url: url.absoluteString, status: "new"))
+                    self.parent.onDone(TicketResult(id: id, url: url.absoluteString, status: "new"))
                 }
             }
         }

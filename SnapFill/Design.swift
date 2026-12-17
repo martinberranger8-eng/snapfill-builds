@@ -219,11 +219,11 @@ enum DesignAppearance {
         nav.backgroundColor = UIColor(red: 0.051, green: 0.047, blue: 0.039, alpha: 1)
         nav.titleTextAttributes = [
             .foregroundColor: Design.flameUI,
-            .font: UIFont.systemFont(ofSize: 17, weight: .bold, design: .rounded)
+            .font: (UIFont.systemFont(ofSize: 17, weight: .bold).withDesign(.rounded) ?? UIFont.boldSystemFont(ofSize: 17))
         ]
         nav.largeTitleTextAttributes = [
             .foregroundColor: UIColor(red: 0.965, green: 0.945, blue: 0.906, alpha: 1),
-            .font: UIFont.systemFont(ofSize: 30, weight: .bold, design: .rounded)
+            .font: (UIFont.systemFont(ofSize: 30, weight: .bold).withDesign(.rounded) ?? UIFont.boldSystemFont(ofSize: 30))
         ]
         UINavigationBar.appearance().standardAppearance = nav
         UINavigationBar.appearance().scrollEdgeAppearance = nav
