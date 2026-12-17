@@ -1,7 +1,9 @@
 import Foundation
 
-/// Un profil contient toutes les valeurs pré-remplies du formulaire.
-struct Profile: Identifiable, Codable {
+/// Un profil contient TOUTES les valeurs pré-remplies du formulaire.
+/// Seuls le type de conversation et le pseudo de l'ami / du groupe
+/// restent libres au moment de l'envoi.
+struct Profile: Identifiable, Codable, Equatable {
     var id: UUID
     var name: String
     var contactEmail: String
@@ -29,11 +31,19 @@ struct Profile: Identifiable, Codable {
     }
 }
 
-/// Type de conversation, correspond au menu déroulant du formulaire.
+/// Type de conversation du formulaire (« Chat Type »).
 enum ChatType: String, CaseIterable, Codable {
     case individual
     case group
 
+    var label: String {
+        switch self {
+        case .individual: return "Un ami"
+        case .group: return "Un groupe"
+        }
+    }
+
+    /// Valeur EXACTE du menu déroulant du formulaire web.
     var chatTypeTag: String {
         switch self {
         case .individual: return AppConstants.chatTypeIndividual
@@ -42,7 +52,7 @@ enum ChatType: String, CaseIterable, Codable {
     }
 }
 
-/// Résultat renvoyé par l'API Zendesk après une soumission.
+/// Réponse de l'API Zendesk après une soumission réussie.
 struct TicketResult: Codable {
     let id: Int
     let url: String?

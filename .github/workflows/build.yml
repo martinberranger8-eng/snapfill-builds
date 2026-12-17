@@ -3,125 +3,91 @@ name: Build SnapFill IPA
 on:
   workflow_dispatch: {}
 
-permissions: { contents: write }
+permissions:
+  contents: write
 
 jobs:
   ipa:
-    runs-on: macos-26
-    timeout-minutes: 90
+    runs-on: macos-15-intel
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
-      - name: Select Xcode explicitly
-        run: |
-          # Point Xcode CLI explicitly at the default Xcode app, then verify
-          sudo xcode-select -s /Applications/Xcode.app
-          xcodebuild -version
-
-      - name: Bump MARKETING_VERSION (1.x.x)
+      - name: Auto-bump MARKETING_VERSION (à chaque correction)
         run: |
           set -euo pipefail
           python3 - <<'PY'
           import re
           p = "project.yml"
           s = open(p).read()
-          m = re.search(r'(MARKETING_VERSION:\s*")(.*?)(")', s)
-          assert m, "MARKETING_VERSION not found in project.yml"
-          ver = m.group(2)
-          parts = ver.split(".")
-          while len(parts) < 3:
-              parts.append("0")
-          parts[2] = str(int(parts[2]) + 1)   # bump patch: 1.0.0 -> 1.0.1
+          m = re.search(r'(MARKETING_VERSION:\s*")(\d+\.\d+\.\d+)(")', s)
+          assert m, "MARKETING_VERSION introuvable dans project.yml"
+          parts = m.group(2).split(".")
+          parts[2] = str(int(parts[2]) + 1)
           newver = ".".join(parts)
           s = s[:m.start()] + m.group(1) + newver + m.group(3) + s[m.end():]
           open(p, "w").write(s)
-          print(f"bump {ver} -> {newver}")
           open("version.txt", "w").write(newver)
+          print("version build =", newver)
           PY
 
-      - name: Commit bumped version
+      - name: Commit de la version bumpée
         run: |
           git config user.name "anonymousdev-1"
           git config user.email "anonymousdev-1@users.noreply.github.com"
           git add project.yml
-          git commit -m "chore: bump version [skip ci]" || echo "no change"
+          git commit -m "chore: bump version [skip ci]" || echo "rien à committer"
           git push
-          echo "BUMPED_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
-      - name: Generate Xcode project
+      - name: Générer le projet Xcode
         run: |
-          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
 
-      - name: Build (xcodebuild, unsigned)
+      - name: Build (xcodebuild, non signé)
         run: |
           set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode.app 2>/dev/null || true
+          xcodebuild -version
           xcodebuild -project snapfill.xcodeproj -scheme snapfill -configuration Release \
             -sdk iphoneos -destination "generic/platform=iOS" \
             -archivePath "$RUNNER_TEMP/app.xcarchive" archive \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            | tail -80
-          echo "APP=$(find "$RUNNER_TEMP/app.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -1)" >> "$GITHUB_ENV"
+            | tail -60
+          APP=$(find "$RUNNER_TEMP/app.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -1)
+          echo "APP=$APP" >> "$GITHUB_ENV"
 
-      - name: Package IPA
-        id: pkg
+      - name: Empaqueter l'IPA
         run: |
           set -euo pipefail
+          VERSION=$(cat version.txt)
           APP="$APP"
           rm -rf "$APP/_CodeSignature" "$APP/embedded.mobileprovision"
-          VERSION=$(cat version.txt)
-          BID="com.anonymousdev-1.snapfill"
-          SHORT=$(git rev-parse --short HEAD)
-          NAME="snapfill-$VERSION-$SHORT.ipa"
-          TAG="ipa-$(date -u +%Y%m%d-%H%M)-$SHORT"
+          NAME="snapfill-$VERSION.ipa"
           mkdir -p "$RUNNER_TEMP/pkg/Payload"
           cp -R "$APP" "$RUNNER_TEMP/pkg/Payload/"
           (cd "$RUNNER_TEMP/pkg" && zip -qry "$RUNNER_TEMP/$NAME" Payload)
-          { echo "IPA=$RUNNER_TEMP/$NAME"; echo "NAME=$NAME"; echo "TAG=$TAG"; echo "VERSION=$VERSION"; echo "BID=$BID"; } >> "$GITHUB_ENV"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "ipa_name=$NAME" >> "$GITHUB_OUTPUT"
-
-      - name: SideStore source JSON
-        run: |
+          echo "IPA=$RUNNER_TEMP/$NAME" >> "$GITHUB_ENV"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           python3 - <<'PY'
-          import json, os, datetime
-          e = os.environ
-          owner = e["GITHUB_REPOSITORY"].split("/")[0]
-          src = {
-            "name": "SnapFill (anonymousdev-1 unsigned builds)",
-            "identifier": "io.github.anonymousdev-1.snapfill.source",
-            "apps": [{
-              "name": "SnapFill",
-              "bundleIdentifier": e.get("BID", "com.anonymousdev-1.snapfill"),
-              "developerName": f"{owner} (unsigned build)",
-              "localizedDescription": "SnapFill, unsigned IPA built on GitHub Actions. Re-signed on device by SideStore.",
-              "iconURL": "https://raw.githubusercontent.com/anonymousdev-1/snapfill/main/docs/screenshots/icon.png",
-              "versions": [{
-                "version": e["VERSION"],
-                "date": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                "downloadURL": f"https://github.com/{e['GITHUB_REPOSITORY']}/releases/download/{e['TAG']}/{e['NAME']}",
-                "size": int(os.path.getsize(e["IPA"])),
-              }],
-            }],
-          }
-          json.dump(src, open(os.path.join(e["RUNNER_TEMP"], "sidestore-source.json"), "w"), indent=2)
+          import os, plistlib
+          app = os.environ["APP"]
+          d = plistlib.load(open(os.path.join(app, "Info.plist"), "rb"))
+          print("IPA :", d["CFBundleShortVersionString"], "/", d["CFBundleVersion"], "|", d["CFBundleIdentifier"])
           PY
 
-      - name: Upload artifact
+      - name: Upload de l'artefact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.NAME }}
-          path: |
-            ${{ env.IPA }}
-            ${{ runner.temp }}/sidestore-source.json
+          name: snapfill-ipa
+          path: ${{ env.IPA }}
           if-no-files-found: error
 
-      - name: Publish GitHub release
+      - name: Publier la release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" "$IPA" "$RUNNER_TEMP/sidestore-source.json" \
-            --repo "$GITHUB_REPOSITORY" --target "$BUMPED_SHA" --latest \
-            --title "snapfill $VERSION (unsigned, $TAG)" \
-            --notes "Unsigned IPA built from $BUMPED_SHA. Install with SideStore / LiveContainer / FlareStore (they re-sign on device)."
-          echo "### IPA: https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$NAME" >> "$GITHUB_STEP_SUMMARY"
+          gh release create "v$VERSION" "$IPA#snapfill-$VERSION.ipa" \
+            --title "SnapFill $VERSION" \
+            --notes "IPA non signée — SideStore / LiveContainer / FlareStore / TrollStore. Pré-remplissage complet du formulaire Snapstreaks Restore (profil multi-comptes), jeton reCAPTCHA v3 valide généré sur la vraie page de l'assistance Snapchat (WebView visible), soumission via l'API Zendesk (ticket_form_id dans request + g-recaptcha-response)." \
+            || gh release upload "v$VERSION" "$IPA" --clobber
